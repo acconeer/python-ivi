@@ -1175,6 +1175,7 @@ class rohdeschwarzBaseScope(scpi.common.IdnCommand, scpi.common.ErrorQuery, scpi
 
             self._write("%s:data?" % channel_name)
             data = self._read_ieee_block()
+            self._read_raw() # flush buffer
             y = struct.unpack(f"{len(x)}B", data)
         else:
             # Use float for analog signals to keep data transfer to a minimum
@@ -1183,6 +1184,7 @@ class rohdeschwarzBaseScope(scpi.common.IdnCommand, scpi.common.ErrorQuery, scpi
 
             self._write("%s:data?" % channel_name)
             data = self._read_ieee_block()
+            self._read_raw() # flush buffer
 
             # Decode IEEE 754 Floating-Point-Format
             y = struct.unpack(f"{len(x)}f", data)
