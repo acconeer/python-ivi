@@ -1169,28 +1169,30 @@ class rohdeschwarzBaseScope(scpi.common.IdnCommand, scpi.common.ErrorQuery, scpi
         dx = (xN - x0) / N
         x = [(x0 + i * dx) for i in range(0, N)]
 
-        if channel_name.startswith("digital"):
-            # Use UINT8 for digital signals to keep data transfer to a minimum
-            self._write("FORMat UINT,8")
+        try:
+            if channel_name.startswith("digital"):
+                # Use UINT8 for digital signals to keep data transfer to a minimum
+                self._write("FORMat UINT,8")
 
-            self._write("%s:data?" % channel_name)
-            data = self._read_ieee_block()
-            self._read_raw() # flush buffer
-            y = struct.unpack(f"{len(x)}B", data)
-        else:
-            # Use float for analog signals to keep data transfer to a minimum
-            self._write("FORMat REAL")
-            self._write("FORM:BORD LSBF")
+                self._write("%s:data?" % channel_name)
+                data = self._read_ieee_block()
+                self._read_raw() # flush buffer
+                y = struct.unpack(f"{len(x)}B", data)
+            else:
+                # Use float for analog signals to keep data transfer to a minimum
+                self._write("FORMat REAL")
+                self._write("FORM:BORD LSBF")
 
-            self._write("%s:data?" % channel_name)
-            data = self._read_ieee_block()
-            self._read_raw() # flush buffer
+                self._write("%s:data?" % channel_name)
+                data = self._read_ieee_block()
+                self._read_raw() # flush buffer
 
-            # Decode IEEE 754 Floating-Point-Format
-            y = struct.unpack(f"{len(x)}f", data)
+                # Decode IEEE 754 Floating-Point-Format
+                y = struct.unpack(f"{len(x)}f", data)
+        finally:
+            # Restore ASCII format (default) if this is expected elsewhere
+            self._write("FORMat ASC")
 
-        # Restore ASCII format (default) if this is expected elsewhere
-        self._write("FORMat ASC")
         return list(zip(x, y))
 
     def _measurement_fetch_waveform_measurement(self, index, measurement_function, result_type=None, ref_channel=None):
