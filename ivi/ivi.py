@@ -436,7 +436,7 @@ class TraceY(object):
         return ((y - self.y_reference) * self.y_increment) + self.y_origin
 
     def __iter__(self):
-        return (float('nan') if y == self.y_hole else ((y - self.y_reference) * self.y_increment + self.y_origin) for i, y in enumerate(self.y_raw))
+        return iter(self.y.tolist())
 
     def __len__(self):
         return len(self.y_raw)
@@ -468,7 +468,7 @@ class TraceYT(TraceY):
         return (((index - self.x_reference) * self.x_increment) + self.x_origin, ((y - self.y_reference) * self.y_increment) + self.y_origin)
 
     def __iter__(self):
-        return ((((i - self.x_reference) * self.x_increment) + self.x_origin, float('nan') if y == self.y_hole else ((y - self.y_reference) * self.y_increment) + self.y_origin) for i, y in enumerate(self.y_raw))
+        return zip(self.x.tolist(), self.y.tolist())
 
 
 def add_attribute(obj, name, attr, doc = None):
