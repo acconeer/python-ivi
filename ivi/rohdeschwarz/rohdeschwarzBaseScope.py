@@ -24,7 +24,8 @@ THE SOFTWARE.
 
 """
 
-import struct
+import numpy as np
+
 from .. import ivi
 from .. import scope
 from .. import scpi
@@ -1157,8 +1158,12 @@ class rohdeschwarzBaseScope(scpi.common.IdnCommand, scpi.common.ErrorQuery, scpi
     def _measurement_fetch_waveform(self, index):
         index = ivi.get_index(self._channel_name, index)
 
+        trace = ivi.TraceYT()
+        trace.y_increment = 1
+
         if self._driver_operation_simulate:
-            return list()
+            trace.y_raw = np.zeros(0)
+            return trace
 
         channel_name = self._channel_name[index]
 
@@ -1166,34 +1171,31 @@ class rohdeschwarzBaseScope(scpi.common.IdnCommand, scpi.common.ErrorQuery, scpi
         x0 = float(data_header[0])
         xN = float(data_header[1])
         N = int(data_header[2])
-        dx = (xN - x0) / N
-        x = [(x0 + i * dx) for i in range(0, N)]
+        trace.x_origin = x0
+        trace.x_increment = (xN - x0) / N
 
         try:
             if channel_name.startswith("digital"):
                 # Use UINT8 for digital signals to keep data transfer to a minimum
                 self._write("FORMat UINT,8")
-
-                self._write("%s:data?" % channel_name)
-                data = self._read_ieee_block()
-                self._read_raw() # flush buffer
-                y = struct.unpack(f"{len(x)}B", data)
+                dtype = np.dtype("u1")
             else:
                 # Use float for analog signals to keep data transfer to a minimum
                 self._write("FORMat REAL")
                 self._write("FORM:BORD LSBF")
+                # IEEE 754 Floating-Point-Format
+                dtype = np.dtype("<f4")
 
-                self._write("%s:data?" % channel_name)
-                data = self._read_ieee_block()
-                self._read_raw() # flush buffer
-
-                # Decode IEEE 754 Floating-Point-Format
-                y = struct.unpack(f"{len(x)}f", data)
+            data = self._ask_for_ieee_block("%s:data?" % channel_name)
+            self._read_raw() # flush buffer
         finally:
             # Restore ASCII format (default) if this is expected elsewhere
             self._write("FORMat ASC")
 
-        return list(zip(x, y))
+        if len(data) != N * dtype.itemsize:
+            raise ivi.UnexpectedResponseException("Expected %d values of %d bytes, got %d bytes" % (N, dtype.itemsize, len(data)))
+        trace.y_raw = np.frombuffer(data, dtype)
+        return trace
 
     def _measurement_fetch_waveform_measurement(self, index, measurement_function, result_type=None, ref_channel=None):
         index = ivi.get_index(self._channel_name, index)
